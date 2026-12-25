@@ -7,7 +7,7 @@
  */
 import { isDayKey } from './dates';
 import { LIMITS } from './limits';
-import { cleanText } from './text';
+import { cleanText, couldHaveBeenSaved } from './text';
 import type { AppData, Behaviour, BehaviourKind, Entry, Group, Pupil } from './types';
 
 export const FORMAT_APP = 'classroom-points';
@@ -59,11 +59,12 @@ function id(value: unknown, path: string): string {
   return value;
 }
 
-function text(value: unknown, path: string, maximum: number): string {
-  if (typeof value !== 'string' || value === '' || cleanText(value, maximum) !== value) {
+/** Text from an earlier release is tidied; a name that would show nothing gets a stand-in. */
+function text(value: unknown, path: string, maximum: number, standIn: string): string {
+  if (typeof value !== 'string' || !couldHaveBeenSaved(value, maximum)) {
     fail(path, `should be 1 to ${maximum} characters, with no control characters or extra spaces`);
   }
-  return value;
+  return cleanText(value, maximum) || standIn;
 }
 
 function whole(value: unknown, path: string, minimum: number, maximum: number): number {
@@ -104,7 +105,10 @@ function unique(items: { id: string }[], path: string): void {
 
 function readPupil(value: unknown, path: string): Pupil {
   const o = record(value, path, ['id', 'name']);
-  return { id: id(o.id, `${path}.id`), name: text(o.name, `${path}.name`, LIMITS.nameLength) };
+  return {
+    id: id(o.id, `${path}.id`),
+    name: text(o.name, `${path}.name`, LIMITS.nameLength, 'Unnamed pupil'),
+  };
 }
 
 function readGroup(value: unknown, path: string): Group {
@@ -113,7 +117,7 @@ function readGroup(value: unknown, path: string): Group {
   unique(pupils, `${path}.pupils`);
   return {
     id: id(o.id, `${path}.id`),
-    name: text(o.name, `${path}.name`, LIMITS.nameLength),
+    name: text(o.name, `${path}.name`, LIMITS.nameLength, 'Unnamed group'),
     pupils,
     period: whole(o.period, `${path}.period`, 1, 1_000_000),
     periodStartDay: day(o.periodStartDay, `${path}.periodStartDay`),
@@ -125,7 +129,7 @@ function readBehaviour(value: unknown, path: string): Behaviour {
   const behaviourKind = kind(o.kind, `${path}.kind`);
   return {
     id: id(o.id, `${path}.id`),
-    label: text(o.label, `${path}.label`, LIMITS.labelLength),
+    label: text(o.label, `${path}.label`, LIMITS.labelLength, 'Unnamed behaviour'),
     kind: behaviourKind,
     points: points(o.points, `${path}.points`, behaviourKind),
   };
@@ -151,7 +155,7 @@ function readEntry(value: unknown, path: string): Entry {
     groupId: id(o.groupId, `${path}.groupId`),
     pupilId: id(o.pupilId, `${path}.pupilId`),
     kind: entryKind,
-    label: text(o.label, `${path}.label`, LIMITS.labelLength),
+    label: text(o.label, `${path}.label`, LIMITS.labelLength, 'Unnamed behaviour'),
     points: points(o.points, `${path}.points`, entryKind),
     period: whole(o.period, `${path}.period`, 1, 1_000_000),
     day: day(o.day, `${path}.day`),

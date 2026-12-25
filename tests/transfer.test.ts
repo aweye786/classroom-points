@@ -103,6 +103,36 @@ describe('import and export', () => {
   });
 });
 
+describe('data saved by earlier versions', () => {
+  // Earlier versions accepted names holding U+061C, or nothing but invisible characters.
+  function oldFile(): string {
+    const file = JSON.parse(serialise(good(), NOW));
+    file.data.groups[0].name = '\u200D';
+    file.data.groups[0].pupils[0].name = 'Pupil\u061CA';
+    file.data.groups[0].pupils[1].name = '\u061C';
+    file.data.behaviours[0].label = '\u3164';
+    file.data.entries[0].label = '\u2800';
+    return JSON.stringify(file);
+  }
+
+  it('still loads, with those names made visible', () => {
+    const result = parseTransfer(oldFile());
+    if (!result.ok) throw new Error(result.error);
+    const [group] = result.data.groups;
+    expect(group!.name).toBe('Unnamed group');
+    expect(group!.pupils.map((p) => p.name)).toEqual(['Pupil A', 'Unnamed pupil']);
+    expect(result.data.behaviours[0]!.label).toBe('Unnamed behaviour');
+    expect(result.data.entries[0]!.label).toBe('Unnamed behaviour');
+    expect(result.data.entries).toHaveLength(good().entries.length);
+    expect(parseTransfer(serialise(result.data, NOW))).toEqual(result);
+  });
+
+  it('still refuses what no version could have saved', () => {
+    expect(errorAfter((f) => (f.data.groups[0].name = 'a\u200Bb'))).not.toBe('');
+    expect(errorAfter((f) => (f.data.groups[0].name = ' \u061C'))).not.toBe('');
+  });
+});
+
 describe('everything the app can produce can be loaded again', () => {
   // A repeatable random sequence, so that a failure can be reproduced.
   function random(seed: number) {
@@ -114,7 +144,7 @@ describe('everything the app can produce can be loaded again', () => {
 
   it.each([1, 2, 3, 4, 5])('random actions, seed %i', (seed) => {
     const next = random(seed * 7919);
-    const words = ['', '   ', 'Pupil', '=x', '<b>', 'é', '😀'.repeat(50), 'a\nb\u202Ec', '-0'];
+    const words = ['', '\u200D', 'Pupil', '=x', '<b>', 'é', '😀'.repeat(50), 'a\nb\u061Cc', '-0'];
     const word = () => words[next(words.length)]!;
     const ids = ['a', 'b', 'c'];
     const id = () => ids[next(ids.length)]!;

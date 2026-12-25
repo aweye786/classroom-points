@@ -14,6 +14,30 @@ describe('text tidying', () => {
     expect(cleanText('  Pupil\n\t A \u202E ', 30)).toBe('Pupil A');
   });
 
+  it('removes the Arabic letter mark along with the other direction marks', () => {
+    expect(cleanText('\u061CPupil\u061C', 30)).toBe('Pupil');
+  });
+
+  it.each([
+    '\u200D',
+    '\u200C\u2060',
+    '\u00AD \u034F',
+    '\u3164',
+    '\u115F\u1160\uFFA0',
+    '\u2800\u2800',
+    '\uFE0F',
+    '\u{E0041}',
+    '\u061C',
+  ])('treats %j, which shows nothing, as blank', (input) => {
+    expect(cleanText(input, 30)).toBe('');
+  });
+
+  it('keeps invisible characters that shape visible text', () => {
+    for (const name of ['می\u200Cخواهم', '👩\u200D🏫', '❤\uFE0F']) {
+      expect(cleanText(name, 30)).toBe(name);
+    }
+  });
+
   it('limits length by characters without splitting an emoji', () => {
     expect(cleanText('ab😀cd', 3)).toBe('ab😀');
   });

@@ -165,6 +165,12 @@ The backup file and the saved data use the same format.
 - Records copy the behaviour's wording and points, so editing a behaviour later
   does not change history.
 
+Names and labels have control characters, direction marks and extra spaces
+removed, and one made only of invisible characters counts as blank. Version 1
+files saved before this was tightened still load: such characters are removed,
+and a blank name becomes "Unnamed pupil", "Unnamed group" or "Unnamed
+behaviour".
+
 Import replaces everything, after you confirm. The whole file is checked first:
 unknown fields, wrong types, out-of-range values, repeated IDs and records that
 point to missing pupils are all refused, and nothing is changed.
