@@ -159,7 +159,11 @@ function BehaviourRow({ controller, item }: { controller: Controller; item: Beha
         onSave={(label) => save(label, item.points)}
       />
       <label class="field inline">
-        <span>{positive ? 'Points' : 'Points taken'}</span>
+        <span>
+          {positive ? 'Points' : 'Points taken'}
+          {/* Heard but not seen: every row would otherwise have the same label. */}
+          <span class="visually-hidden"> for {item.label}</span>
+        </span>
         <input
           type="number"
           inputMode="numeric"

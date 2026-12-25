@@ -179,6 +179,19 @@ describe('at the group limit', () => {
   });
 });
 
+describe('form labels', () => {
+  it('say which behaviour each points box belongs to', async () => {
+    await withExample();
+    await go('setup');
+    const names = [...root.querySelectorAll('input[type="number"]')].map((input) =>
+      input.closest('label')!.textContent!.trim(),
+    );
+    expect(names).toContain('Points for On task');
+    expect(names).toContain('Points taken for Needed a break');
+    expect(new Set(names).size).toBe(names.length);
+  });
+});
+
 describe('keyboard focus', () => {
   it('returns to the pupil after awarding from the bar', async () => {
     await withExample();
