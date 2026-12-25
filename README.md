@@ -4,6 +4,8 @@ A classroom reward and behaviour tracker that runs entirely in your web browser.
 There are no accounts, there is no server to sign in to, and nothing you record
 is sent anywhere.
 
+**Try it:** https://aweye786.github.io/classroom-points/
+
 It is for teachers, teaching assistants and support staff, including those who
 work with small groups in alternative provision and need something quick to use
 while standing in a room.
