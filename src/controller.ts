@@ -13,6 +13,14 @@ import { currentEntries, sumEntries } from './domain/totals';
 import type { AppData, Group } from './domain/types';
 import { defaultPrefs, type Prefs, type Store } from './storage/store';
 
+/**
+ * Why what this tab shows may not be what is saved. 'failed' means the last save
+ * did not work. 'conflict' means that, on top of that or because a change was
+ * missed, another tab has saved something else; nothing is written until the
+ * person chooses which to keep.
+ */
+export type Unsaved = 'failed' | 'conflict' | null;
+
 export interface Snapshot {
   data: AppData;
   group: Group | null;
@@ -22,7 +30,7 @@ export interface Snapshot {
   /** The latest message for the user. `seq` changes even when the text repeats. */
   message: { text: string; seq: number };
   persistent: boolean;
-  saveFailed: boolean;
+  unsaved: Unsaved;
   /** Raw saved text that could not be read, or null. */
   unreadable: string | null;
 }
@@ -40,7 +48,7 @@ export class Controller {
   private history: History = createHistory(initialData());
   private prefs: Prefs;
   private message = { text: '', seq: 0 };
-  private saveFailed = false;
+  private unsaved: Unsaved = null;
   private unreadable: string | null = null;
   private listeners = new Set<() => void>();
   private snapshot: Snapshot;
@@ -163,14 +171,51 @@ export class Controller {
     this.history = createHistory(initialData());
     this.prefs = defaultPrefs();
     this.unreadable = null;
-    this.saveFailed = false;
+    this.unsaved = null;
     this.announce('All data deleted from this device.');
   }
 
-  /** Another tab changed the saved data. Take its version and drop our undo list. */
-  reload(): void {
+  /**
+   * Another tab may have changed the saved data. Take its version if this tab has
+   * nothing of its own to lose. Otherwise keep ours and let the person choose.
+   */
+  storageChanged(): void {
+    if (!this.store.changedElsewhere()) return;
+    if (this.unsaved === null) {
+      this.adoptSaved();
+      return;
+    }
+    const saved = this.store.load();
+    const same =
+      saved.status === 'ok' &&
+      JSON.stringify(saved.data) === JSON.stringify(this.history.present);
+    this.unsaved = same ? null : 'conflict';
+    this.emit();
+  }
+
+  /** Settle a conflict by dropping this tab's changes. */
+  useSavedData(): void {
+    if (this.unsaved === 'conflict') this.adoptSaved();
+  }
+
+  /** Settle a conflict by writing this tab's data over what the other tab saved. */
+  keepThisTabsData(): void {
+    if (this.unsaved !== 'conflict') return;
+    if (this.store.load().status === 'unreadable') {
+      this.announce('The saved data cannot be read, so it has not been replaced.');
+    } else if (!this.store.save(this.history.present, this.env.now())) {
+      this.announce('That still could not be saved. Export this tab’s data.');
+    } else {
+      this.unsaved = null;
+      this.announce('This tab’s data is now saved.');
+    }
+  }
+
+  /** Drop what this tab holds, including its undo list, and show what is saved. */
+  private adoptSaved(): void {
     this.prefs = { ...this.store.loadPrefs(), activeGroupId: this.prefs.activeGroupId };
     this.unreadable = null;
+    this.unsaved = null;
     this.readData();
     this.message = { text: '', seq: this.message.seq + 1 };
     this.emit();
@@ -186,9 +231,18 @@ export class Controller {
     // Never write over saved data that we could not read.
     if (next === this.history || this.unreadable !== null) return false;
     this.history = next;
-    this.saveFailed = !this.store.save(next.present, this.env.now());
+    this.save();
     this.announce(message);
     return true;
+  }
+
+  private save(): void {
+    // A change we were not told about must not be written over either.
+    if (this.unsaved === 'conflict' || this.store.changedElsewhere()) {
+      this.unsaved = 'conflict';
+    } else {
+      this.unsaved = this.store.save(this.history.present, this.env.now()) ? null : 'failed';
+    }
   }
 
   private takeSnapshot(): Snapshot {
@@ -200,7 +254,7 @@ export class Controller {
       undoable: this.history.past.at(-1)?.description ?? null,
       message: this.message,
       persistent: this.store.persistent,
-      saveFailed: this.saveFailed,
+      unsaved: this.unsaved,
       unreadable: this.unreadable,
     };
   }

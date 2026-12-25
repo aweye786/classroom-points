@@ -52,11 +52,11 @@ describe('saving on the device', () => {
     const { storage, controller } = setUp();
     storage.failWrites = true;
     controller.addGroup('Group One');
-    expect(controller.getSnapshot().saveFailed).toBe(true);
+    expect(controller.getSnapshot().unsaved).toBe('failed');
     expect(controller.getSnapshot().group?.name).toBe('Group One');
     storage.failWrites = false;
     controller.addGroup('Group Two');
-    expect(controller.getSnapshot().saveFailed).toBe(false);
+    expect(controller.getSnapshot().unsaved).toBeNull();
   });
 
   it('never overwrites saved data it cannot read', () => {
@@ -95,7 +95,7 @@ describe('saving on the device', () => {
     const { storage, controller } = setUp();
     controller.addGroup('Group One');
     storage.items.set(DATA_KEY, serialise(sampleData(), NOW));
-    controller.reload();
+    controller.storageChanged();
     expect(controller.getSnapshot().data).toEqual(sampleData());
     expect(controller.getSnapshot().undoable).toBeNull();
   });
@@ -109,5 +109,129 @@ describe('saving on the device', () => {
     );
     controller.undo();
     expect(controller.getSnapshot().data.groups).toEqual([]);
+  });
+});
+
+describe('two tabs sharing the saved data', () => {
+  /** A view of shared storage whose writes can be made to fail on their own. */
+  function tab(shared = fakeStorage()) {
+    const view = {
+      ...shared,
+      full: false,
+      setItem(key: string, value: string) {
+        if (this.full) throw new Error('QuotaExceededError');
+        shared.setItem(key, value);
+      },
+    };
+    let n = 0;
+    const prefix = Math.random().toString(36).slice(2, 8);
+    const controller = new Controller(
+      createStore(() => view),
+      { now: () => NOW, newId: () => `${prefix}-${(n += 1)}` },
+    );
+    return { shared, view, controller };
+  }
+
+  const names = (controller: Controller) => controller.getSnapshot().data.groups.map((g) => g.name);
+
+  /** Tab A holds a group it could not save; tab B then saves a different one. */
+  function diverged() {
+    const a = tab();
+    const b = tab(a.shared);
+    a.view.full = true;
+    a.controller.addGroup('From A');
+    b.controller.addGroup('From B');
+    a.controller.storageChanged();
+    return { a, b, saved: a.shared.items.get(DATA_KEY)! };
+  }
+
+  it('keeps unsaved changes when another tab saves, and reports the conflict', () => {
+    const { a, saved } = diverged();
+    expect(names(a.controller)).toEqual(['From A']);
+    expect(a.controller.getSnapshot().unsaved).toBe('conflict');
+    expect(a.controller.getSnapshot().undoable).not.toBeNull();
+    expect(a.shared.items.get(DATA_KEY)).toBe(saved);
+  });
+
+  it('does not write over the other tab while the conflict is open', () => {
+    const { a, saved } = diverged();
+    a.view.full = false;
+    a.controller.addGroup('From A again');
+    a.controller.undo();
+    expect(a.shared.items.get(DATA_KEY)).toBe(saved);
+    expect(a.controller.getSnapshot().unsaved).toBe('conflict');
+  });
+
+  it('can give up its own changes for the saved data', () => {
+    const { a } = diverged();
+    a.controller.useSavedData();
+    expect(names(a.controller)).toEqual(['From B']);
+    expect(a.controller.getSnapshot().unsaved).toBeNull();
+    expect(a.controller.getSnapshot().undoable).toBeNull();
+  });
+
+  it('can replace the saved data with its own, once saving works', () => {
+    const { a, b, saved } = diverged();
+    a.controller.keepThisTabsData();
+    expect(a.controller.getSnapshot().unsaved).toBe('conflict');
+    expect(a.shared.items.get(DATA_KEY)).toBe(saved);
+
+    a.view.full = false;
+    a.controller.keepThisTabsData();
+    expect(a.controller.getSnapshot().unsaved).toBeNull();
+    b.controller.storageChanged();
+    expect(names(b.controller)).toEqual(['From A']);
+  });
+
+  it('notices the change when saving, even if it was never told', () => {
+    const a = tab();
+    const b = tab(a.shared);
+    b.controller.addGroup('From B');
+    const saved = a.shared.items.get(DATA_KEY);
+    a.controller.addGroup('From A'); // No storageChanged() call first.
+    expect(a.shared.items.get(DATA_KEY)).toBe(saved);
+    expect(a.controller.getSnapshot().unsaved).toBe('conflict');
+    expect(names(a.controller)).toEqual(['From A']);
+  });
+
+  it('keeps unsaved changes when another tab deletes everything', () => {
+    const a = tab();
+    const b = tab(a.shared);
+    a.controller.addGroup('Shared');
+    b.controller.storageChanged();
+    a.view.full = true;
+    a.controller.addGroup('Unsaved');
+    b.controller.deleteAll();
+    a.controller.storageChanged();
+    expect(names(a.controller)).toEqual(['Shared', 'Unsaved']);
+    expect(a.controller.getSnapshot().unsaved).toBe('conflict');
+  });
+
+  it('clears the warning once the saved data matches what this tab holds', () => {
+    const { a } = diverged();
+    a.shared.items.set(DATA_KEY, serialise(a.controller.getSnapshot().data, NOW));
+    a.controller.storageChanged();
+    expect(a.controller.getSnapshot().unsaved).toBeNull();
+    expect(names(a.controller)).toEqual(['From A']);
+  });
+
+  it('never replaces saved data it cannot read', () => {
+    const { a } = diverged();
+    a.view.full = false;
+    a.shared.items.set(DATA_KEY, '{"version":99}');
+    a.controller.storageChanged();
+    a.controller.keepThisTabsData();
+    expect(a.shared.items.get(DATA_KEY)).toBe('{"version":99}');
+    expect(names(a.controller)).toEqual(['From A']);
+    expect(a.controller.getSnapshot().unsaved).toBe('conflict');
+  });
+
+  it('ignores a resolving choice when there is no conflict', () => {
+    const a = tab();
+    const b = tab(a.shared);
+    b.controller.addGroup('From B');
+    const saved = a.shared.items.get(DATA_KEY);
+    a.controller.keepThisTabsData();
+    expect(a.shared.items.get(DATA_KEY)).toBe(saved);
   });
 });

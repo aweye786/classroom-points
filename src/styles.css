@@ -292,7 +292,8 @@ fieldset {
 }
 
 .notice,
-p.banner {
+p.banner,
+div.banner {
   background: var(--support);
   color: var(--support-ink);
 }

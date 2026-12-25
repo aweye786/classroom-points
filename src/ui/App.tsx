@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Controller } from '../controller';
+import { serialise } from '../domain/transfer';
 import { DATA_KEY } from '../storage/store';
 import { ConfirmDialog, type Question } from './ConfirmDialog';
 import { downloadText } from './download';
@@ -51,10 +52,16 @@ export function App({ controller }: { controller: Controller }) {
 
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === null || event.key === DATA_KEY) controller.reload();
+      if (event.key === null || event.key === DATA_KEY) controller.storageChanged();
     };
+    // A page brought back by the Back button missed any events while it was away.
+    const onShow = () => controller.storageChanged();
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    window.addEventListener('pageshow', onShow);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('pageshow', onShow);
+    };
   }, [controller]);
 
   // The bar's buttons disappear once nobody is chosen, so hand focus back to a pupil first.
@@ -202,10 +209,61 @@ export function App({ controller }: { controller: Controller }) {
           page. Export a backup before you leave.
         </p>
       )}
-      {snapshot.saveFailed && (
+      {snapshot.unsaved === 'failed' && (
         <p class="banner" role="alert">
           The last change could not be saved, probably because storage is full. Export a backup now.
         </p>
+      )}
+      {snapshot.unsaved === 'conflict' && (
+        <div class="banner">
+          <p role="alert">
+            Another tab changed or deleted the saved data, and this tab has changes that are not
+            saved. Nothing in this tab will be saved until you choose which to keep.
+          </p>
+          <div class="row">
+            <button
+              type="button"
+              onClick={() => {
+                downloadText(
+                  `classroom-points-this-tab-${controller.today()}.json`,
+                  serialise(data, controller.now()),
+                  'application/json',
+                );
+                controller.announce('Backup saved. It contains pupil names, so store it safely.');
+              }}
+            >
+              Export this tab’s data
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setQuestion({
+                  title: 'Keep this tab’s data?',
+                  body: 'It replaces what is saved now. Changes made in the other tab are lost.',
+                  confirmLabel: 'Replace saved data',
+                  danger: true,
+                  onConfirm: () => controller.keepThisTabsData(),
+                })
+              }
+            >
+              Keep this tab’s data
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setQuestion({
+                  title: 'Use the saved data?',
+                  body: 'The unsaved changes in this tab are lost. Export this tab’s data first if you want to keep them.',
+                  confirmLabel: 'Discard this tab’s changes',
+                  danger: true,
+                  onConfirm: () => controller.useSavedData(),
+                })
+              }
+            >
+              Use the saved data
+            </button>
+          </div>
+        </div>
       )}
 
       <main id="main" tabIndex={-1}>

@@ -238,6 +238,51 @@ describe('keyboard focus', () => {
   });
 });
 
+describe('when another tab saves while this one has unsaved changes', () => {
+  async function conflict() {
+    await withExample();
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    await click(tile(0));
+    await click(button('Kind words'));
+    expect(root.querySelector('[role="alert"]')!.textContent).toContain('could not be saved');
+    setItem.mockRestore();
+
+    const other = new Controller(createStore(() => localStorage));
+    other.addGroup('From another tab');
+    await act(async () => {
+      window.dispatchEvent(new StorageEvent('storage', { key: DATA_KEY }));
+    });
+  }
+  const banner = () => root.querySelector('[role="alert"]');
+  const confirm = () => click(root.querySelector('dialog button.danger')!);
+
+  it('says so, keeps the changes and asks before either side is discarded', async () => {
+    await conflict();
+    expect(score(0)).toBe('8');
+    expect(banner()!.textContent).toContain('Another tab');
+
+    await click(button('Use the saved data'));
+    expect(root.querySelector('dialog')).not.toBeNull();
+    await click(button('Cancel'));
+    expect(score(0)).toBe('8');
+
+    await click(button('Use the saved data'));
+    await confirm();
+    expect(banner()).toBeNull();
+    expect(root.textContent).toContain('From another tab');
+  });
+
+  it('can keep this tab’s data instead', async () => {
+    await conflict();
+    await click(button('Keep this tab’s data'));
+    await confirm();
+    expect(banner()).toBeNull();
+    expect(localStorage.getItem(DATA_KEY)).not.toContain('From another tab');
+  });
+});
+
 describe('safety and privacy', () => {
   it('shows names that look like HTML as text', async () => {
     await mount();

@@ -39,6 +39,8 @@ export interface Store {
   /** False when the browser blocks storage and data only lasts until the page closes. */
   readonly persistent: boolean;
   load(): LoadResult;
+  /** True if the saved data is no longer what this store last loaded or saved. */
+  changedElsewhere(): boolean;
   save(data: AppData, now: Date): boolean;
   loadPrefs(): Prefs;
   savePrefs(prefs: Prefs): void;
@@ -60,6 +62,9 @@ export function createStore(getStorage: () => KeyValue): Store {
     persistent = false;
   }
 
+  // The saved text this tab's data is based on. Other tabs share the storage.
+  let seen: string | null = null;
+
   return {
     persistent,
 
@@ -70,14 +75,25 @@ export function createStore(getStorage: () => KeyValue): Store {
       } catch {
         return { status: 'empty' };
       }
+      seen = raw;
       if (raw === null) return { status: 'empty' };
       const result = parseTransfer(raw);
       return result.ok ? { status: 'ok', data: result.data } : { status: 'unreadable', raw };
     },
 
+    changedElsewhere() {
+      try {
+        return storage.getItem(DATA_KEY) !== seen;
+      } catch {
+        return false;
+      }
+    },
+
     save(data, now) {
       try {
-        storage.setItem(DATA_KEY, serialise(data, now));
+        const raw = serialise(data, now);
+        storage.setItem(DATA_KEY, raw);
+        seen = raw;
         return true;
       } catch {
         return false; // Usually the storage quota is full.
@@ -108,6 +124,7 @@ export function createStore(getStorage: () => KeyValue): Store {
     clear() {
       try {
         storage.removeItem(DATA_KEY);
+        seen = null;
         storage.removeItem(PREFS_KEY);
         return true;
       } catch {

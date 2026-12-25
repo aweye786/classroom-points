@@ -189,6 +189,33 @@ Undo keeps earlier versions in memory; unchanged parts are shared between them.
 If saved data cannot be read, the app offers you a copy and will not write over
 it.
 
+### Several tabs
+
+Tabs in the same browser share one saved copy of the data, and each save writes
+the whole of it. Each tab remembers the text it last loaded or saved, and checks
+it before writing.
+
+- A tab with nothing unsaved takes on another tab's changes as they arrive. Its
+  undo list is dropped, because its steps lead back to data that no longer
+  matches.
+- A tab holding changes it could not save keeps them. If another tab saves in
+  the meantime, it shows a warning and writes nothing until you choose: export
+  this tab's data, keep it (replacing what the other tab saved), or use the
+  saved data (dropping this tab's changes).
+- The same applies if a tab finds, as it saves, that the data changed without
+  it being told.
+
+The two versions are deliberately not merged. Matching records by ID is not
+enough: one tab may have removed a pupil the other gave points to, or started a
+new week, or renamed the same thing differently. Any automatic rule would
+sometimes drop or move a record without saying so. The costs of asking are that
+one side's changes are lost unless you export them and add them again by hand,
+and that display mode, which shows no messages, does not show the warning.
+
+`localStorage` has no locking, so two tabs saving at the very same instant could
+still overwrite each other. One person working in one tab at a time cannot do
+that.
+
 **Why Preact.** The screens are forms and lists that change often. Preact
 updates only what changed, so keyboard focus stays where it is, and it shows all
 text as text. It is the only runtime dependency. Vite, TypeScript, Vitest and
