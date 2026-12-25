@@ -3,6 +3,7 @@ import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Controller } from '../src/controller';
+import { LIMITS } from '../src/domain/limits';
 import { createStore, DATA_KEY } from '../src/storage/store';
 import { App } from '../src/ui/App';
 
@@ -107,6 +108,48 @@ describe('awarding points', () => {
     await click(tile(0));
     await press(document.body, '1');
     expect(localStorage.getItem(DATA_KEY)).toBe(saved);
+  });
+});
+
+async function typeInto(field: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  await act(async () => {
+    field.value = value;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+async function submit(form: HTMLFormElement) {
+  await act(async () => {
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+}
+
+const addPupils = (count: number) =>
+  controller.dispatch({
+    type: 'addPupils',
+    groupId: controller.getSnapshot().group!.id,
+    pupils: Array.from({ length: count }, (_, i) => ({ id: `n${i}`, name: `Pupil ${i}` })),
+  });
+
+describe('adding pupils near the limit', () => {
+  it('adds none, and keeps the typed names, when they would not all fit', async () => {
+    await withExample();
+    await act(() => void addPupils(LIMITS.pupilsPerGroup - 8)); // Room for two more.
+    await go('setup');
+    const box = root.querySelector('textarea')!;
+    await typeInto(box, 'Ash, Bo, Cal');
+    await submit(box.form!);
+
+    expect(controller.getSnapshot().group!.pupils).toHaveLength(LIMITS.pupilsPerGroup - 2);
+    expect(box.value).toBe('Ash, Bo, Cal');
+    expect(status()).toBe(
+      'A group can hold 60 pupils. This one has room for 2 more. None were added.',
+    );
+
+    await typeInto(box, 'Ash, Bo');
+    await submit(box.form!);
+    expect(controller.getSnapshot().group!.pupils).toHaveLength(LIMITS.pupilsPerGroup);
+    expect(status()).toBe('Added 2 names to the group.');
   });
 });
 

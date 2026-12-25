@@ -42,12 +42,20 @@ export function AddPupilsForm({ controller, groupId }: { controller: Controller;
           controller.announce('Type at least one name.');
           return;
         }
+        // All or nothing: adding only the names that fit would lose the rest without saying which.
+        const group = controller.getSnapshot().data.groups.find((g) => g.id === groupId);
+        const room = LIMITS.pupilsPerGroup - (group?.pupils.length ?? 0);
+        if (names.length > room) {
+          const left = room > 0 ? ` This one has room for ${room} more.` : '';
+          controller.announce(
+            `A group can hold ${LIMITS.pupilsPerGroup} pupils.${left} None were added.`,
+          );
+          return;
+        }
         const pupils = names.map((name) => ({ id: controller.newId(), name }));
         const message =
           names.length === 1 ? `${names[0]} added.` : `Added ${names.length} names to the group.`;
         if (controller.dispatch({ type: 'addPupils', groupId, pupils }, message)) setValue('');
-        else
-          controller.announce(`A group can hold ${LIMITS.pupilsPerGroup} pupils. None were added.`);
       }}
     >
       <label class="field">
