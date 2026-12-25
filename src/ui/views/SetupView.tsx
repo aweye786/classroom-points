@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { Controller, Snapshot } from '../../controller';
+import { UNDO_STEPS } from '../../domain/history';
 import { LIMITS } from '../../domain/limits';
 import { parseTransfer, serialise } from '../../domain/transfer';
 import type { Behaviour, BehaviourKind } from '../../domain/types';
@@ -7,6 +8,9 @@ import type { Theme } from '../../storage/store';
 import type { Question } from '../ConfirmDialog';
 import { downloadText } from '../download';
 import { AddGroupForm, AddPupilsForm } from '../forms';
+
+// Shown wherever a dialog promises undo, so that it promises no more than there is.
+const UNDO_NOTE = `You can reverse this with Undo, which only holds the last ${UNDO_STEPS} changes and is emptied if you close or reload the page, or another tab saves a change.`;
 
 interface Props {
   controller: Controller;
@@ -74,7 +78,7 @@ function Groups({ controller, snapshot, ask }: Props) {
               onClick={() =>
                 ask({
                   title: `Delete ${item.name}?`,
-                  body: 'The group, its pupils and all its records are deleted. You can undo this until you close the page.',
+                  body: `The group, its pupils and all its records are deleted. ${UNDO_NOTE}`,
                   confirmLabel: 'Delete group',
                   danger: true,
                   onConfirm: () =>
@@ -121,7 +125,7 @@ function Pupils({ controller, snapshot, ask }: Props) {
               onClick={() =>
                 ask({
                   title: `Remove ${pupil.name}?`,
-                  body: 'Their points and notes are deleted too. You can undo this until you close the page.',
+                  body: `Their points and notes are deleted too. ${UNDO_NOTE}`,
                   confirmLabel: 'Remove pupil',
                   danger: true,
                   onConfirm: () =>
@@ -289,7 +293,7 @@ function YourData({ controller, snapshot, ask }: Props) {
     const pupils = result.data.groups.reduce((sum, g) => sum + g.pupils.length, 0);
     ask({
       title: 'Replace everything with this file?',
-      body: `The file has ${result.data.groups.length} group(s), ${pupils} pupil(s) and ${result.data.entries.length} record(s). What is in the app now is replaced. You can undo this until you close the page.`,
+      body: `The file has ${result.data.groups.length} group(s), ${pupils} pupil(s) and ${result.data.entries.length} record(s). What is in the app now is replaced. ${UNDO_NOTE}`,
       confirmLabel: 'Replace with file',
       danger: true,
       onConfirm: () =>

@@ -301,6 +301,39 @@ describe('preferences changed in another tab', () => {
   });
 });
 
+describe('dialogs that mention undo', () => {
+  const body = () => root.querySelector('dialog p')!.textContent!;
+  function expectLimits() {
+    expect(body()).not.toContain('until you close the page');
+    expect(body()).toContain('last 50 changes');
+    expect(body()).toContain('close or reload the page');
+    expect(body()).toContain('another tab saves');
+  }
+
+  it('say how far it goes when removing a group or a pupil', async () => {
+    await withExample();
+    await go('setup');
+    for (const name of ['Delete group Example group', 'Remove Pupil A']) {
+      await click(button(name));
+      expectLimits();
+      await click(button('Cancel'));
+    }
+  });
+
+  it('say how far it goes when importing', async () => {
+    await withExample();
+    await go('setup');
+    const input = root.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const file = new File([localStorage.getItem(DATA_KEY)!], 'x.json');
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    await act(async () => {
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await vi.waitFor(() => expect(root.querySelector('dialog')).not.toBeNull());
+    expectLimits();
+  });
+});
+
 describe('safety and privacy', () => {
   it('shows names that look like HTML as text', async () => {
     await mount();

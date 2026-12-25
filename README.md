@@ -270,7 +270,8 @@ any accessibility standard. Reports of problems are welcome.
 - Browser storage is limited. In Chrome it held roughly 20,000 records in
   testing. The app warns you if a change cannot be saved.
 - Undo covers the last 50 changes and is lost when the page is closed or
-  reloaded. Individual records can still be removed in the day view.
+  reloaded, or when the tab takes on changes saved by another tab. Individual
+  records can still be removed in the day view.
 - Removing a pupil also removes their points from past group totals.
 
 ## Roadmap
