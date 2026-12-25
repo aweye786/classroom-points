@@ -146,13 +146,22 @@ describe('everything the app can produce can be loaded again', () => {
       () => ({ type: 'startNewWeek', groupId: id(), day: days[next(3)]! }),
     ];
 
+    // Pick the actions that build things up (add a group, add pupils, award) more often than the
+    // rest. With equal odds, groups and pupils are removed before anything is recorded.
+    const builders = [actions[0]!, actions[3]!, actions[9]!, actions[9]!];
+    const pool = [...actions, ...Array.from({ length: 6 }, () => builders).flat()];
+
     let history = createHistory(initialData());
+    let recorded = 0;
     for (let step = 0; step < 600; step += 1) {
-      history = apply(history, actions[next(actions.length)]!());
+      const before = history.present.entries.length;
+      history = apply(history, pool[next(pool.length)]!());
+      recorded += Math.max(0, history.present.entries.length - before);
       const result = parseTransfer(serialise(history.present, NOW));
       expect(result).toEqual({ ok: true, data: history.present });
     }
-    expect(history.past.length).toBeGreaterThan(0);
+    // Without plenty of records, the checks on them above would prove very little.
+    expect(recorded).toBeGreaterThan(30);
   });
 });
 
