@@ -1,5 +1,7 @@
 # Classroom Points
 
+[![CI](https://github.com/aweye786/classroom-points/actions/workflows/ci.yml/badge.svg)](https://github.com/aweye786/classroom-points/actions/workflows/ci.yml)
+
 A classroom reward and behaviour tracker that runs entirely in your web browser.
 There are no accounts, there is no server to sign in to, and nothing you record
 is sent anywhere.
