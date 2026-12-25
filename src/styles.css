@@ -72,6 +72,8 @@ body {
   background: var(--bg);
   color: var(--ink);
   font: 1rem/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* A long name with no spaces breaks rather than widening the page. */
+  overflow-wrap: break-word;
 }
 
 #app {
@@ -261,6 +263,11 @@ button[aria-disabled='true'] {
   margin: 0;
 }
 
+/* Lets a list with a long group name shrink to fit a narrow screen. */
+.field.inline select {
+  min-width: 0;
+}
+
 .choice {
   display: inline-flex;
   align-items: center;
@@ -337,6 +344,7 @@ p.banner {
 }
 
 .summary p {
+  min-width: 0;
   margin: 0;
 }
 
@@ -459,6 +467,7 @@ button.tile {
 
 .behaviours button {
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .behaviours button.positive {
