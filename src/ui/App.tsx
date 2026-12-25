@@ -153,6 +153,7 @@ export function App({ controller }: { controller: Controller }) {
   if (route === 'display') return <DisplayView controller={controller} snapshot={snapshot} />;
 
   const viewProps = { controller, snapshot, ask: setQuestion };
+  const idle = !message.text && !snapshot.undoable;
 
   return (
     <>
@@ -246,21 +247,24 @@ export function App({ controller }: { controller: Controller }) {
             }}
           />
         )}
-        <div class={message.text || snapshot.undoable ? 'status' : 'status idle'}>
+        <div class={idle ? 'status idle' : 'status'}>
           <p role="status" aria-live="polite" class="grow">
             {/* A new key makes screen readers announce the same words again. */}
             <span key={message.seq}>{message.text}</span>
           </p>
-          <button
-            type="button"
-            // Not "disabled", which would throw keyboard focus away after the last undo.
-            aria-disabled={!snapshot.undoable}
-            aria-keyshortcuts="Control+Z Meta+Z"
-            title={snapshot.undoable ? `Undo: ${snapshot.undoable}` : undefined}
-            onClick={() => controller.undo()}
-          >
-            Undo
-          </button>
+          {/* Left out while the bar is out of sight, so that focus never lands on nothing. */}
+          {!idle && (
+            <button
+              type="button"
+              // Not "disabled", which would throw keyboard focus away after the last undo.
+              aria-disabled={!snapshot.undoable}
+              aria-keyshortcuts="Control+Z Meta+Z"
+              title={snapshot.undoable ? `Undo: ${snapshot.undoable}` : undefined}
+              onClick={() => controller.undo()}
+            >
+              Undo
+            </button>
+          )}
         </div>
       </section>
 

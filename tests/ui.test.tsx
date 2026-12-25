@@ -197,6 +197,16 @@ describe('keyboard focus', () => {
     expect(document.activeElement).toBe(root.querySelector('h1'));
   });
 
+  it('has no hidden Undo button to tab to when there is nothing to show', async () => {
+    await mount();
+    // The idle bar is hidden from sight, so nothing inside it may take focus.
+    expect(root.querySelector('.status.idle')).not.toBeNull();
+    expect(root.querySelector('.status.idle button')).toBeNull();
+
+    await click(button('Try it with an example group'));
+    expect(button('Undo')).toBeDefined();
+  });
+
   it('stays on Undo after the last step is undone', async () => {
     await withExample();
     button('Undo').focus();
