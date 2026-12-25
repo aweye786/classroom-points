@@ -153,6 +153,32 @@ describe('adding pupils near the limit', () => {
   });
 });
 
+describe('at the group limit', () => {
+  const fill = () =>
+    act(() => {
+      for (let i = 0; i < LIMITS.groups; i += 1) controller.addGroup(`Group ${i}`);
+    });
+  const explanation = 'You can have up to 30 groups.';
+
+  it('says why a new group cannot be added', async () => {
+    await mount();
+    await fill();
+    await go('setup');
+    const box = root.querySelector('input')!.closest('section')!.querySelector('form input');
+    await typeInto(box as HTMLInputElement, 'One more');
+    await submit((box as HTMLInputElement).form!);
+    expect(status()).toBe(explanation);
+  });
+
+  it('says why the example group cannot be added', async () => {
+    await mount();
+    await fill();
+    await go('setup');
+    await click(button('Add an example group'));
+    expect(status()).toBe(explanation);
+  });
+});
+
 describe('keyboard focus', () => {
   it('returns to the pupil after awarding from the bar', async () => {
     await withExample();

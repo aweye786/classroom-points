@@ -7,6 +7,7 @@ import { exampleGroupActions } from './domain/demo';
 import { apply, applyActions, createHistory, undo, type History } from './domain/history';
 import { newId as randomId } from './domain/ids';
 import { initialData } from './domain/initial';
+import { LIMITS } from './domain/limits';
 import type { Action } from './domain/reducer';
 import { currentEntries, sumEntries } from './domain/totals';
 import type { AppData, Group } from './domain/types';
@@ -32,6 +33,8 @@ export interface Environment {
 }
 
 const realEnvironment: Environment = { now: () => new Date(), newId: randomId };
+
+export const GROUP_LIMIT_MESSAGE = `You can have up to ${LIMITS.groups} groups.`;
 
 export class Controller {
   private history: History = createHistory(initialData());
@@ -131,6 +134,10 @@ export class Controller {
   }
 
   addExampleGroup(): void {
+    if (this.history.present.groups.length >= LIMITS.groups) {
+      this.announce(GROUP_LIMIT_MESSAGE);
+      return;
+    }
     const { groupId, actions } = exampleGroupActions(
       this.history.present,
       this.env.newId,

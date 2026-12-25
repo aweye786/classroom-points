@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { LIMITS } from '../domain/limits';
 import { looksLikeFullName, splitNames } from '../domain/text';
-import type { Controller } from '../controller';
+import { GROUP_LIMIT_MESSAGE, type Controller } from '../controller';
 
 export function AddGroupForm({ controller }: { controller: Controller }) {
   const [name, setName] = useState('');
@@ -11,7 +11,9 @@ export function AddGroupForm({ controller }: { controller: Controller }) {
       onSubmit={(event) => {
         event.preventDefault();
         if (controller.addGroup(name)) setName('');
-        else controller.announce('Type a name for the group.');
+        else if (controller.getSnapshot().data.groups.length >= LIMITS.groups) {
+          controller.announce(GROUP_LIMIT_MESSAGE);
+        } else controller.announce('Type a name for the group.');
       }}
     >
       <label class="field grow">
