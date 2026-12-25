@@ -205,6 +205,9 @@ it before writing.
 - The same applies if a tab finds, as it saves, that the data changed without
   it being told.
 
+The theme and "Group total only" follow the latest change in any tab. Which
+group a tab shows stays its own choice.
+
 The two versions are deliberately not merged. Matching records by ID is not
 enough: one tab may have removed a pupil the other gave points to, or started a
 new week, or renamed the same thing differently. Any automatic rule would

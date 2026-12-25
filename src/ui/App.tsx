@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Controller } from '../controller';
 import { serialise } from '../domain/transfer';
-import { DATA_KEY } from '../storage/store';
+import { DATA_KEY, PREFS_KEY } from '../storage/store';
 import { ConfirmDialog, type Question } from './ConfirmDialog';
 import { downloadText } from './download';
 import { useFocusRescue, useRoute, useSnapshot, type Route } from './hooks';
@@ -52,10 +52,14 @@ export function App({ controller }: { controller: Controller }) {
 
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === PREFS_KEY) controller.prefsChanged();
       if (event.key === null || event.key === DATA_KEY) controller.storageChanged();
     };
     // A page brought back by the Back button missed any events while it was away.
-    const onShow = () => controller.storageChanged();
+    const onShow = () => {
+      controller.prefsChanged();
+      controller.storageChanged();
+    };
     window.addEventListener('storage', onStorage);
     window.addEventListener('pageshow', onShow);
     return () => {

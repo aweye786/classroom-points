@@ -4,7 +4,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Controller } from '../src/controller';
 import { LIMITS } from '../src/domain/limits';
-import { createStore, DATA_KEY } from '../src/storage/store';
+import { createStore, DATA_KEY, PREFS_KEY } from '../src/storage/store';
 import { App } from '../src/ui/App';
 
 let root: HTMLElement;
@@ -280,6 +280,24 @@ describe('when another tab saves while this one has unsaved changes', () => {
     await confirm();
     expect(banner()).toBeNull();
     expect(localStorage.getItem(DATA_KEY)).not.toContain('From another tab');
+  });
+});
+
+describe('preferences changed in another tab', () => {
+  it('apply here too', async () => {
+    await withExample();
+    await go('display');
+    new Controller(createStore(() => localStorage)).setPrefs({
+      theme: 'dark',
+      displayTotalOnly: true,
+    });
+    await act(async () => {
+      window.dispatchEvent(new StorageEvent('storage', { key: PREFS_KEY }));
+    });
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(root.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(true);
+    expect(root.textContent).not.toContain('Pupil A');
+    delete document.documentElement.dataset.theme;
   });
 });
 

@@ -226,6 +226,32 @@ describe('two tabs sharing the saved data', () => {
     expect(a.controller.getSnapshot().unsaved).toBe('conflict');
   });
 
+  it('does not write back a preference another tab has since changed', () => {
+    const a = tab();
+    const b = tab(a.shared);
+    b.controller.setPrefs({ theme: 'dark' });
+    a.controller.setPrefs({ displayTotalOnly: true }); // A has not heard about the theme.
+    expect(JSON.parse(a.shared.items.get(PREFS_KEY)!)).toMatchObject({
+      theme: 'dark',
+      displayTotalOnly: true,
+    });
+  });
+
+  it('takes another tab’s preferences but stays on its own group', () => {
+    const a = tab();
+    a.controller.addGroup('One');
+    a.controller.addGroup('Two');
+    const b = tab(a.shared);
+    b.controller.setPrefs({ activeGroupId: b.controller.getSnapshot().data.groups[0]!.id });
+    b.controller.setPrefs({ theme: 'light', displayTotalOnly: true });
+    a.controller.prefsChanged();
+    expect(a.controller.getSnapshot().prefs).toMatchObject({
+      theme: 'light',
+      displayTotalOnly: true,
+    });
+    expect(a.controller.getSnapshot().group?.name).toBe('Two');
+  });
+
   it('ignores a resolving choice when there is no conflict', () => {
     const a = tab();
     const b = tab(a.shared);

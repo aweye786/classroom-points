@@ -157,8 +157,15 @@ export class Controller {
   }
 
   setPrefs(change: Partial<Prefs>): void {
+    // Build on what is saved now, so that a setting changed in another tab is not undone.
+    this.store.savePrefs({ ...this.store.loadPrefs(), ...change });
     this.prefs = { ...this.prefs, ...change };
-    this.store.savePrefs(this.prefs);
+    this.emit();
+  }
+
+  /** Another tab may have changed the preferences. Which group is shown stays this tab's choice. */
+  prefsChanged(): void {
+    this.prefs = { ...this.store.loadPrefs(), activeGroupId: this.prefs.activeGroupId };
     this.emit();
   }
 
@@ -213,7 +220,6 @@ export class Controller {
 
   /** Drop what this tab holds, including its undo list, and show what is saved. */
   private adoptSaved(): void {
-    this.prefs = { ...this.store.loadPrefs(), activeGroupId: this.prefs.activeGroupId };
     this.unreadable = null;
     this.unsaved = null;
     this.readData();
