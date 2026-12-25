@@ -5,9 +5,20 @@ import type { AppData, Group } from './types';
 // Spreadsheet programs may run a text cell that starts with one of these as a formula.
 const FORMULA_START = /^[=+\-@\t\r＝＋－＠]/;
 
+/*
+ * A spreadsheet that expects semicolons, tabs or bars between values does not
+ * honour our quoting part way through a line, so it can start a cell in the
+ * middle of a name. This finds each such place that would begin like a formula,
+ * allowing for spaces and quote marks that an import might strip. Commas are not
+ * listed: a program splitting on commas reads our quoting correctly.
+ */
+const FORMULA_AFTER_SEPARATOR = /[;\t|\r\n](?=[\s"]*[=+\-@＝＋－＠])/g;
+
 export function csvCell(value: string | number): string {
   if (typeof value === 'number') return String(value);
-  const safe = FORMULA_START.test(value) ? `'${value}` : value;
+  // The apostrophe goes straight after the separator, so the new cell starts with it.
+  let safe = value.replace(FORMULA_AFTER_SEPARATOR, "$&'");
+  if (FORMULA_START.test(value)) safe = `'${safe}`;
   return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 

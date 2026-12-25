@@ -17,6 +17,31 @@ describe('CSV', () => {
     expect(csvCell('=HYPERLINK("x","y")')).toBe(`"'=HYPERLINK(""x"",""y"")"`);
   });
 
+  // A spreadsheet set to another separator ignores our commas and splits inside a
+  // name instead. No piece it could make may start like a formula.
+  it.each([
+    'Bo;=1+1',
+    'Bo\t+1',
+    'Bo|@SUM(A1)',
+    'Bo\n-1',
+    'Bo; =1+1',
+    'Bo;"=1+1',
+    'Bo;;＝1+1',
+    'Bo;\t=1+1',
+  ])('stays safe when %j is split on another separator', (name) => {
+    const output = toCsv([['Group', name, 1]]);
+    for (const piece of output.split(/[;\t|\r\n]/)) {
+      expect(piece).not.toMatch(/^[\s"]*[=+\-@＝＋－＠]/);
+    }
+  });
+
+  it('leaves ordinary names alone', () => {
+    for (const name of ['Anne-Marie', 'O’Neil', 'Ash; set 2', 'A|B', 'x = y', 'me@home']) {
+      expect(csvCell(name), name).toBe(name);
+    }
+    expect(csvCell('Maths, - red')).toBe('"Maths, - red"');
+  });
+
   it('leaves negative numbers as numbers', () => {
     expect(csvCell(-3)).toBe('-3');
   });

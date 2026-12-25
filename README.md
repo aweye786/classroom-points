@@ -169,8 +169,20 @@ Import replaces everything, after you confirm. The whole file is checked first:
 unknown fields, wrong types, out-of-range values, repeated IDs and records that
 point to missing pupils are all refused, and nothing is changed.
 
-CSV exports have one row per pupil and one for the whole group. Text that a
-spreadsheet could run as a formula is prefixed with an apostrophe.
+CSV exports have one row per pupil and one for the whole group, separated by
+commas. Text that a spreadsheet could run as a formula is prefixed with an
+apostrophe.
+
+Some spreadsheets expect `;` between values (common where the comma is the
+decimal mark), and will then split a line inside a name. An apostrophe is
+therefore also added after a `;`, tab, `|` or line break wherever what follows
+could be read as a formula: `Bo;=1+1` is written as `Bo;'=1+1`. Ordinary names
+are not changed, but the apostrophe is visible in the unusual ones that are.
+
+The limits: such a spreadsheet still shows the columns wrongly, so choose comma
+as the separator when you import. A program told to split on something else, such
+as spaces or a letter, is not covered, and nor is one that runs formulas from
+text that does not start with `=`, `+`, `-`, `@` or their full-width forms.
 
 ## Architecture
 
