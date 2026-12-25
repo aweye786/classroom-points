@@ -207,6 +207,15 @@ describe('keyboard focus', () => {
     expect(button('Undo')).toBeDefined();
   });
 
+  it('stays in a name box when Enter is pressed', async () => {
+    await withExample();
+    await go('setup');
+    const box = [...root.querySelectorAll('input')].find((input) => input.value === 'Pupil A')!;
+    box.focus();
+    await press(box, 'Enter');
+    expect(document.activeElement).toBe(box);
+  });
+
   it('stays on Undo after the last step is undone', async () => {
     await withExample();
     button('Undo').focus();

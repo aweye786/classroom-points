@@ -14,7 +14,10 @@ interface Props {
   ask: (question: Question) => void;
 }
 
-/** A text box that saves when you leave it or press Enter. */
+/**
+ * A text box that saves when you leave it or press Enter. The browser sends "change" for both, so
+ * there is no key handling, and focus stays where it is after Enter.
+ */
 function EditableText(props: {
   label: string;
   value: string;
@@ -28,9 +31,6 @@ function EditableText(props: {
         value={props.value}
         maxLength={props.maxLength}
         autoComplete="off"
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') event.currentTarget.blur();
-        }}
         onChange={(event) => {
           // If nothing was saved (for example the box was emptied), put the old text back.
           if (!props.onSave(event.currentTarget.value)) event.currentTarget.value = props.value;
