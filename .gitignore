@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+.env
+.env.*
+
+# Backups exported from the app contain pupil names. Never commit one.
+classroom-points-*.json
+classroom-points-*.csv

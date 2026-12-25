@@ -1,0 +1,75 @@
+import { useState } from 'preact/hooks';
+import { LIMITS } from '../domain/limits';
+import { looksLikeFullName, splitNames } from '../domain/text';
+import type { Controller } from '../controller';
+
+export function AddGroupForm({ controller }: { controller: Controller }) {
+  const [name, setName] = useState('');
+  return (
+    <form
+      class="row"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (controller.addGroup(name)) setName('');
+        else controller.announce('Type a name for the group.');
+      }}
+    >
+      <label class="field grow">
+        <span>New group name</span>
+        <input
+          value={name}
+          maxLength={LIMITS.nameLength}
+          autoComplete="off"
+          onInput={(event) => setName(event.currentTarget.value)}
+        />
+      </label>
+      <button type="submit" class="primary">
+        Add group
+      </button>
+    </form>
+  );
+}
+
+export function AddPupilsForm({ controller, groupId }: { controller: Controller; groupId: string }) {
+  const [value, setValue] = useState('');
+  const names = splitNames(value, LIMITS.nameLength);
+  const fullName = names.find(looksLikeFullName);
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!names.length) {
+          controller.announce('Type at least one name.');
+          return;
+        }
+        const pupils = names.map((name) => ({ id: controller.newId(), name }));
+        const message =
+          names.length === 1 ? `${names[0]} added.` : `Added ${names.length} names to the group.`;
+        if (controller.dispatch({ type: 'addPupils', groupId, pupils }, message)) setValue('');
+        else
+          controller.announce(`A group can hold ${LIMITS.pupilsPerGroup} pupils. None were added.`);
+      }}
+    >
+      <label class="field">
+        <span>Add pupils</span>
+        <textarea
+          rows={3}
+          value={value}
+          autoComplete="off"
+          spellcheck={false}
+          aria-describedby="name-hint"
+          onInput={(event) => setValue(event.currentTarget.value)}
+        />
+      </label>
+      <p id="name-hint" class="hint">
+        One per line, or separated by commas. Use first names, initials or nicknames only.
+      </p>
+      {fullName && (
+        <p class="notice">“{fullName}” looks like a full name. A first name or initials is enough.</p>
+      )}
+      <button type="submit" class="primary">
+        Add to group
+      </button>
+    </form>
+  );
+}
