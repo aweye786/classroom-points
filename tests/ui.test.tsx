@@ -334,6 +334,59 @@ describe('dialogs that mention undo', () => {
   });
 });
 
+describe('views left open over midnight', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 0, 11, 23, 59, 50)); // A Sunday.
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const pass = (milliseconds: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(milliseconds);
+    });
+  const date = () => root.querySelector<HTMLInputElement>('input[type="date"]')!.value;
+  const heading = () => root.querySelector('h2')!.textContent;
+
+  it('moves the day view on to the new day', async () => {
+    await withExample();
+    await go('day');
+    expect(date()).toBe('2026-01-11');
+    await pass(30_000);
+    expect(date()).toBe('2026-01-12');
+    expect(root.textContent).toContain('Nothing recorded on this day.');
+    expect(button('Next day').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('leaves a day that was picked on screen', async () => {
+    await withExample();
+    await go('day');
+    await click(button('Previous day'));
+    await pass(30_000);
+    expect(date()).toBe('2026-01-10');
+    expect(button('Next day').getAttribute('aria-disabled')).toBe('false');
+  });
+
+  it('moves the week view on at the end of the week', async () => {
+    await withExample();
+    await go('week');
+    expect(heading()).toContain('5 Jan');
+    await pass(30_000);
+    expect(heading()).toContain('12 Jan');
+    expect(button('Next week').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('catches up as soon as a hidden page is shown again', async () => {
+    await withExample();
+    await go('day');
+    vi.setSystemTime(new Date(2026, 0, 13, 8, 0)); // As after sleep: no timer has run.
+    await act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(date()).toBe('2026-01-13');
+  });
+});
+
 describe('safety and privacy', () => {
   it('shows names that look like HTML as text', async () => {
     await mount();

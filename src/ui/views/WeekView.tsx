@@ -4,13 +4,14 @@ import { weekCsv } from '../../domain/csv';
 import { addDays, formatDay, weekStart } from '../../domain/dates';
 import { weekSummary } from '../../domain/totals';
 import { downloadText } from '../download';
+import { useToday } from '../hooks';
 
 export function WeekView({ controller, snapshot }: { controller: Controller; snapshot: Snapshot }) {
   const [picked, setPicked] = useState<string | null>(null);
+  const thisWeek = weekStart(useToday(controller));
   const { group, data } = snapshot;
   if (!group) return <p>Add a group first.</p>;
 
-  const thisWeek = weekStart(controller.today());
   const start = picked ?? thisWeek;
   const summary = weekSummary(data, group, start);
   const shown = summary.hasWeekend ? 7 : 5;

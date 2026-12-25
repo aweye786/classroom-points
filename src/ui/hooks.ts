@@ -7,6 +7,28 @@ export function useSnapshot(controller: Controller): Snapshot {
   return controller.getSnapshot();
 }
 
+/**
+ * Today's date, redrawing the caller if it changes while the page is left open.
+ * It is checked every few seconds rather than timed for midnight, because timers
+ * stall while a device sleeps and the clock itself can be changed.
+ */
+export function useToday(controller: Controller): string {
+  const today = controller.today();
+  const [, setVersion] = useState(0);
+  useEffect(() => {
+    const check = () => {
+      if (controller.today() !== today) setVersion((v) => v + 1);
+    };
+    const timer = setInterval(check, 10_000);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [controller, today]);
+  return today;
+}
+
 export const ROUTES = ['points', 'day', 'week', 'setup', 'display'] as const;
 export type Route = (typeof ROUTES)[number];
 

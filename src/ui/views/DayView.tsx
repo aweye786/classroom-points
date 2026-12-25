@@ -2,13 +2,14 @@ import { useState } from 'preact/hooks';
 import type { Controller, Snapshot } from '../../controller';
 import { addDays, formatDay, formatTime, isDayKey } from '../../domain/dates';
 import { entriesOnDay, sumEntries, totalsByPupil } from '../../domain/totals';
+import { useToday } from '../hooks';
 
 export function DayView({ controller, snapshot }: { controller: Controller; snapshot: Snapshot }) {
   const [picked, setPicked] = useState<string | null>(null);
+  const today = useToday(controller);
   const { group, data } = snapshot;
   if (!group) return <p>Add a group first.</p>;
 
-  const today = controller.today();
   const day = picked ?? today;
   const entries = entriesOnDay(data, group.id, day);
   const byPupil = totalsByPupil(entries);
